@@ -89,10 +89,11 @@ function openVideo(el) {
 async function loadFeed() {
   try {
     const res = await db.from('videos').select('*').order('created_at',{ascending:false}).limit(50);
+    if (res.error) throw res.error;
     allVideos = res.data || [];
     renderFeed();
   } catch(e) {
-    document.getElementById('feedList').innerHTML = '<div class="empty-state"><div class="big">⚠️</div><p>LOAD ERROR</p></div>';
+    document.getElementById('feedList').innerHTML = '<div class="empty-state"><div class="big">⚠️</div><p>LOAD ERROR</p><p style="word-break:break-all">' + (e && e.message ? e.message : e) + '</p></div>';
   }
 }
 document.addEventListener('DOMContentLoaded', loadFeed);
