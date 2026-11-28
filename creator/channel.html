@@ -957,10 +957,30 @@ async function toggleSub() {
     }
 
     // Load videos
-    const { data: videos } = await db.from('videos')
+    let { data: videos, error: videosError } = await db.from('videos')
       .select('*').eq('user_id', creatorId)
       .order('created_at', { ascending: false });
 
+    /* ===== ANON FALLBACK START ===== */
+    const jwtSkew = (typeof profileError !== 'undefined' && profileError && profileError.code === 'PGRST303') || (videosError && videosError.code === 'PGRST303');
+    if (videosError) console.error('loadChannel videos error:', videosError);
+    if (jwtSkew && (!videos || videos.length === 0)) {
+      try {
+        const anon = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+        const r = await anon.from('videos').select('*').eq('user_id', creatorId).order('created_at', { ascending: false });
+        if (!r.error && r.data) videos = r.data;
+        else console.error('loadChannel anon fallback error:', r.error);
+      } catch (e) { console.error('loadChannel anon fallback failed:', e); }
+      if (!document.getElementById('syncNotice')) {
+        const n = document.createElement('div');
+        n.id = 'syncNotice';
+        n.textContent = 'Server sync issue: profile details unavailable, showing videos only.';
+        n.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1a0a2e;color:#fff;border:1px solid #a0f;padding:8px 14px;border-radius:12px;font-size:12px;z-index:9999;max-width:90%;text-align:center;';
+        document.body.appendChild(n);
+        setTimeout(function () { n.remove(); }, 8000);
+      }
+    }
+    /* ===== ANON FALLBACK END ===== */
     if (videos) {
       allVideos = videos;
       document.getElementById('statVideos').textContent = fmtNum(videos.length);
